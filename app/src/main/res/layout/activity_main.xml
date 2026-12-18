@@ -88,9 +88,24 @@
                 android:text="@string/photo" />
 
             <Button
+                android:id="@+id/btnRec"
+                style="@style/SmallBtn"
+                android:text="@string/rec" />
+
+            <Button
+                android:id="@+id/btnHover"
+                style="@style/SmallBtn"
+                android:text="@string/hover" />
+
+            <Button
                 android:id="@+id/btnSpeed"
                 style="@style/SmallBtn"
                 android:text="@string/speed" />
+
+            <Button
+                android:id="@+id/btnMore"
+                style="@style/SmallBtn"
+                android:text="@string/more" />
 
             <Button
                 android:id="@+id/btnConnect"
@@ -98,6 +113,13 @@
                 android:text="@string/reconnect" />
         </LinearLayout>
     </LinearLayout>
+
+    <com.viciuz.tellopilot.HudView
+        android:id="@+id/hud"
+        android:layout_width="84dp"
+        android:layout_height="84dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_margin="8dp" />
 
     <com.viciuz.tellopilot.JoystickView
         android:id="@+id/leftStick"

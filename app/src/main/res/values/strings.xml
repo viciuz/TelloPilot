@@ -10,4 +10,7 @@
     <string name="emergency">STOP</string>
     <string name="photo">Photo</string>
     <string name="speed">Speed</string>
+    <string name="rec">Rec</string>
+    <string name="hover">Hover</string>
+    <string name="more">More</string>
 </resources>

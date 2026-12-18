@@ -62,7 +62,7 @@ class FlipPadView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (!tracking) {
-            canvas.drawText("Swipe here to flip", width / 2f, height * 0.93f, hintPaint)
+            canvas.drawText("Swipe here to flip", width / 2f, height - 108 * density, hintPaint)
             return
         }
         canvas.drawLine(startX, startY, curX, curY, linePaint)

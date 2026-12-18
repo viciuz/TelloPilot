@@ -8,13 +8,19 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 data class TelloState(
     val battery: Int,
     val height: Int,
     val tof: Int,
     val tempHigh: Int,
-    val flightTime: Int
+    val flightTime: Int,
+    val pitch: Int,
+    val roll: Int,
+    val yaw: Int,
+    val baro: Float
 )
 
 /**
@@ -36,6 +42,12 @@ class TelloClient(
 
     @Volatile private var lastStateAt = 0L
     @Volatile private var lastVideoAt = 0L
+
+    // Stick streaming must pause while a go/curve/cw command sequence runs, otherwise the
+    // constant "rc" packets interrupt the command in progress.
+    @Volatile var rcPaused = false
+
+    private val responses = LinkedBlockingQueue<String>(32)
 
     @Volatile private var roll = 0
     @Volatile private var pitch = 0
@@ -78,6 +90,19 @@ class TelloClient(
         }.start()
     }
 
+    /** Sends a command and blocks until the drone answers (or the timeout passes). */
+    fun sendAndAwait(command: String, timeoutMs: Long = 20_000): String? {
+        responses.clear()
+        return try {
+            transmit(command)
+            responses.poll(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun open(port: Int?): DatagramSocket {
         val socket = DatagramSocket(null)
         socket.reuseAddress = true
@@ -105,7 +130,9 @@ class TelloClient(
             try {
                 val packet = DatagramPacket(buf, buf.size)
                 cmdSocket?.receive(packet) ?: return
-                onResponse(String(packet.data, 0, packet.length).trim())
+                val text = String(packet.data, 0, packet.length).trim()
+                responses.offer(text)
+                onResponse(text)
             } catch (_: SocketTimeoutException) {
             } catch (_: Exception) {
                 if (running) Thread.sleep(100)
@@ -130,7 +157,11 @@ class TelloClient(
                         height = fields["h"]?.toIntOrNull() ?: 0,
                         tof = fields["tof"]?.toIntOrNull() ?: 0,
                         tempHigh = fields["temph"]?.toIntOrNull() ?: 0,
-                        flightTime = fields["time"]?.toIntOrNull() ?: 0
+                        flightTime = fields["time"]?.toIntOrNull() ?: 0,
+                        pitch = fields["pitch"]?.toIntOrNull() ?: 0,
+                        roll = fields["roll"]?.toIntOrNull() ?: 0,
+                        yaw = fields["yaw"]?.toIntOrNull() ?: 0,
+                        baro = fields["baro"]?.toFloatOrNull() ?: 0f
                     )
                 )
             } catch (_: SocketTimeoutException) {
@@ -181,7 +212,7 @@ class TelloClient(
                     transmit("streamon")
                     lastStreamOn = now
                 }
-                transmit("rc $roll $pitch $throttle $yaw")
+                if (!rcPaused) transmit("rc $roll $pitch $throttle $yaw")
                 Thread.sleep(50)
             } catch (_: InterruptedException) {
                 return

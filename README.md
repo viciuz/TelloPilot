@@ -12,6 +12,17 @@ An open-source Android controller for the DJI/Ryze Tello, written from the publi
 - **Land in hand.** The drone descends slowly and lands when its downward sensor sees your palm close below. Move a stick or tap again to cancel. The SDK has no palm-landing command, so this is emulated.
 - **Photo.** Saves the current video frame (960x720) to `Pictures/TelloPilot`. The SDK has no photo command, so photos are video-frame quality, not the 5 MP camera.
 - **STOP** (emergency motor cut) asks for confirmation first.
+- **Video recording.** **Rec** saves the live stream to `Movies/TelloPilot` as MP4. The stream is not re-encoded, so it stays 960x720.
+- **Hover** sends the SDK `stop` command: the drone brakes and holds position. It also aborts any running preset, panorama or flight replay.
+- **Low-battery protection.** A warning at 20%. At 10% the drone lands by itself while flying (switch it off in **More**).
+- **Gamepad.** Bluetooth controllers work: left stick throttle and yaw, right stick pitch and roll, A take off, B land, X photo, Y hover, R1 record video.
+- **Telemetry HUD.** Battery, height, ToF distance, temperature, flight time, barometer and an artificial horizon (pitch and roll).
+- **More menu:**
+  - 360° turn, square flight, circle path (two `curve` arcs), dronie (back and up while recording).
+  - Panorama (8 photos in 45° steps) and timelapse photos (every 2 to 30 seconds).
+  - Flight record and replay: records your takeoff, sticks and landing, then repeats them.
+  - Presets need space and a drone that is already flying. Tap **Hover** to abort.
+  - Moving a stick (or gamepad stick) also aborts a preset, palm landing or replay.
 
 ## Why the stock app fails on recent Samsung phones
 
