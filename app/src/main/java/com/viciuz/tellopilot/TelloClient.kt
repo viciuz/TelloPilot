@@ -1,6 +1,7 @@
 package com.viciuz.tellopilot
 
 import android.net.Network
+import android.os.SystemClock
 import java.io.ByteArrayOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -8,7 +9,13 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 
-data class TelloState(val battery: Int, val height: Int, val tempHigh: Int, val flightTime: Int)
+data class TelloState(
+    val battery: Int,
+    val height: Int,
+    val tof: Int,
+    val tempHigh: Int,
+    val flightTime: Int
+)
 
 /**
  * Tello UDP protocol: commands on 192.168.10.1:8889, state on local 8890,
@@ -21,12 +28,14 @@ class TelloClient(
     private val onVideoFrame: (ByteArray) -> Unit
 ) {
     @Volatile private var running = false
-    @Volatile private var commandAcked = false
     private val threads = mutableListOf<Thread>()
     private var cmdSocket: DatagramSocket? = null
     private var stateSocket: DatagramSocket? = null
     private var videoSocket: DatagramSocket? = null
     private val tello = InetAddress.getByName("192.168.10.1")
+
+    @Volatile private var lastStateAt = 0L
+    @Volatile private var lastVideoAt = 0L
 
     @Volatile private var roll = 0
     @Volatile private var pitch = 0
@@ -43,13 +52,14 @@ class TelloClient(
     fun start() {
         if (running) return
         running = true
+        lastVideoAt = SystemClock.elapsedRealtime()
         cmdSocket = open(null)
         stateSocket = open(8890)
         videoSocket = open(11111)
         spawn("tello-cmd-rx", ::commandReceiver)
         spawn("tello-state-rx", ::stateReceiver)
         spawn("tello-video-rx", ::videoReceiver)
-        spawn("tello-rc", ::controlLoop)
+        spawn("tello-control", ::controlLoop)
     }
 
     fun stop() {
@@ -95,12 +105,7 @@ class TelloClient(
             try {
                 val packet = DatagramPacket(buf, buf.size)
                 cmdSocket?.receive(packet) ?: return
-                val text = String(packet.data, 0, packet.length).trim()
-                if (!commandAcked && text == "ok") {
-                    commandAcked = true
-                    send("streamon")
-                }
-                onResponse(text)
+                onResponse(String(packet.data, 0, packet.length).trim())
             } catch (_: SocketTimeoutException) {
             } catch (_: Exception) {
                 if (running) Thread.sleep(100)
@@ -114,6 +119,7 @@ class TelloClient(
             try {
                 val packet = DatagramPacket(buf, buf.size)
                 stateSocket?.receive(packet) ?: return
+                lastStateAt = SystemClock.elapsedRealtime()
                 val fields = String(packet.data, 0, packet.length).trim()
                     .split(';')
                     .mapNotNull { f -> f.split(':').takeIf { it.size == 2 }?.let { it[0] to it[1] } }
@@ -122,6 +128,7 @@ class TelloClient(
                     TelloState(
                         battery = fields["bat"]?.toIntOrNull() ?: 0,
                         height = fields["h"]?.toIntOrNull() ?: 0,
+                        tof = fields["tof"]?.toIntOrNull() ?: 0,
                         tempHigh = fields["temph"]?.toIntOrNull() ?: 0,
                         flightTime = fields["time"]?.toIntOrNull() ?: 0
                     )
@@ -141,6 +148,7 @@ class TelloClient(
             try {
                 val packet = DatagramPacket(buf, buf.size)
                 videoSocket?.receive(packet) ?: return
+                lastVideoAt = SystemClock.elapsedRealtime()
                 frame.write(packet.data, 0, packet.length)
                 if (packet.length < 1460) {
                     onVideoFrame(frame.toByteArray())
@@ -155,18 +163,26 @@ class TelloClient(
         }
     }
 
-    // Sends "command" until the drone acknowledges, then streams stick input at 20 Hz.
-    // This also acts as the keep-alive that stops the Tello landing after 15 s of silence.
+    // Self-healing session: stick input is always streamed at 20 Hz (it doubles as the
+    // keep-alive), "command" is repeated until telemetry arrives, and "streamon" is repeated
+    // until video arrives. Nothing here depends on a one-off handshake succeeding.
     private fun controlLoop() {
+        var lastCommand = 0L
+        var lastStreamOn = 0L
         while (running) {
             try {
-                if (!commandAcked) {
+                val now = SystemClock.elapsedRealtime()
+                val stateFresh = lastStateAt != 0L && now - lastStateAt < 3000
+                if (!stateFresh && now - lastCommand > 1000) {
                     transmit("command")
-                    Thread.sleep(500)
-                } else {
-                    transmit("rc $roll $pitch $throttle $yaw")
-                    Thread.sleep(50)
+                    lastCommand = now
                 }
+                if (stateFresh && now - lastVideoAt > 3000 && now - lastStreamOn > 3000) {
+                    transmit("streamon")
+                    lastStreamOn = now
+                }
+                transmit("rc $roll $pitch $throttle $yaw")
+                Thread.sleep(50)
             } catch (_: InterruptedException) {
                 return
             } catch (_: Exception) {

@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TelloPilot</string>
-    <string name="connect">Connect</string>
-    <string name="disconnect">Disconnect</string>
+    <string name="reconnect">Reconnect</string>
     <string name="takeoff">Take off</string>
+    <string name="throw_go">Throw &amp; Go</string>
     <string name="land">Land</string>
-    <string name="flip">Flip</string>
+    <string name="land_hand">Land in hand</string>
+    <string name="cancel_palm">Cancel landing</string>
     <string name="emergency">STOP</string>
+    <string name="photo">Photo</string>
+    <string name="speed">Speed</string>
 </resources>

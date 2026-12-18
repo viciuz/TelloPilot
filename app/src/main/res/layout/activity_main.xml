@@ -17,6 +17,11 @@
             android:layout_gravity="center" />
     </FrameLayout>
 
+    <com.viciuz.tellopilot.FlipPadView
+        android:id="@+id/flipPad"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <TextView
         android:id="@+id/status"
         android:layout_width="wrap_content"
@@ -24,49 +29,74 @@
         android:layout_gravity="top|start"
         android:layout_margin="12dp"
         android:background="#99000000"
+        android:maxWidth="280dp"
         android:padding="8dp"
-        android:text="Not connected"
+        android:text="Searching for Tello..."
         android:textColor="#FFFFFF"
-        android:textSize="14sp" />
+        android:textSize="13sp" />
 
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_margin="12dp"
-        android:orientation="horizontal">
+        android:layout_margin="8dp"
+        android:orientation="vertical">
 
-        <Button
-            android:id="@+id/btnConnect"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/connect" />
+            android:layout_gravity="end"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btnTakeoff"
+            <Button
+                android:id="@+id/btnTakeoff"
+                style="@style/SmallBtn"
+                android:text="@string/takeoff" />
+
+            <Button
+                android:id="@+id/btnThrow"
+                style="@style/SmallBtn"
+                android:text="@string/throw_go" />
+
+            <Button
+                android:id="@+id/btnLand"
+                style="@style/SmallBtn"
+                android:text="@string/land" />
+
+            <Button
+                android:id="@+id/btnPalm"
+                style="@style/SmallBtn"
+                android:text="@string/land_hand" />
+
+            <Button
+                android:id="@+id/btnStop"
+                style="@style/SmallBtn"
+                android:backgroundTint="#C62828"
+                android:text="@string/emergency"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/takeoff" />
+            android:layout_gravity="end"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btnLand"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/land" />
+            <Button
+                android:id="@+id/btnPhoto"
+                style="@style/SmallBtn"
+                android:text="@string/photo" />
 
-        <Button
-            android:id="@+id/btnFlip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/flip" />
+            <Button
+                android:id="@+id/btnSpeed"
+                style="@style/SmallBtn"
+                android:text="@string/speed" />
 
-        <Button
-            android:id="@+id/btnStop"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:backgroundTint="#C62828"
-            android:text="@string/emergency"
-            android:textColor="#FFFFFF" />
+            <Button
+                android:id="@+id/btnConnect"
+                style="@style/SmallBtn"
+                android:text="@string/reconnect" />
+        </LinearLayout>
     </LinearLayout>
 
     <com.viciuz.tellopilot.JoystickView
