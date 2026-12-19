@@ -10,6 +10,7 @@ import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 data class TelloState(
     val battery: Int,
@@ -48,6 +49,7 @@ class TelloClient(
     @Volatile var rcPaused = false
 
     private val responses = LinkedBlockingQueue<String>(32)
+    private val seq = AtomicInteger(1)
 
     @Volatile private var roll = 0
     @Volatile private var pitch = 0
@@ -90,6 +92,22 @@ class TelloClient(
         }.start()
     }
 
+    /** Sends a binary packet (Throw & Go, diagonal flips) on the command port. */
+    fun sendPacket(data: ByteArray) {
+        Thread {
+            try {
+                cmdSocket?.send(DatagramPacket(data, data.size, tello, 8889))
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    fun throwAndGo() = sendPacket(TelloPacket.throwAndGo(nextSeq()))
+
+    fun flipDiagonal(direction: Int) = sendPacket(TelloPacket.flip(direction, nextSeq()))
+
+    private fun nextSeq() = seq.getAndIncrement() and 0xFFFF
+
     /** Sends a command and blocks until the drone answers (or the timeout passes). */
     fun sendAndAwait(command: String, timeoutMs: Long = 20_000): String? {
         responses.clear()
@@ -130,7 +148,14 @@ class TelloClient(
             try {
                 val packet = DatagramPacket(buf, buf.size)
                 cmdSocket?.receive(packet) ?: return
-                val text = String(packet.data, 0, packet.length).trim()
+                val d = packet.data
+                if (packet.length >= 9 && d[0] == 0xCC.toByte()) {
+                    // Binary reply to a binary command: report which message was acknowledged.
+                    val id = (d[5].toInt() and 0xFF) or ((d[6].toInt() and 0xFF) shl 8)
+                    onResponse("Drone acknowledged 0x%04x".format(id))
+                    continue
+                }
+                val text = String(d, 0, packet.length).trim()
                 responses.offer(text)
                 onResponse(text)
             } catch (_: SocketTimeoutException) {

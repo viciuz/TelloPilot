@@ -180,7 +180,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             if (client == null) {
                 toast("Not connected")
             } else {
-                sendCmd("flip $code")
+                // The text SDK only knows f/b/l/r; diagonals exist only as binary packets.
+                val diagonal = mapOf("fl" to 4, "bl" to 5, "rb" to 6, "fr" to 7)[code]
+                if (diagonal != null) {
+                    client?.flipDiagonal(diagonal)
+                    flightLog.command("flip $code")
+                } else {
+                    sendCmd("flip $code")
+                }
                 toast("$label flip")
             }
         }
@@ -431,7 +438,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun onLinkUp() {
         linkUp = true
-        if (throwActive && lastResponse.startsWith("error")) {
+        if (throwActive && (lastResponse.startsWith("error") || lastResponse.startsWith("unknown"))) {
             toast("The drone refused Throw & Go: $lastResponse")
             endThrowMode()
         }
@@ -458,7 +465,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun statusLine(): String = when {
         throwActive -> {
             val left = (15_000 - (SystemClock.elapsedRealtime() - throwStartedAt)) / 1000
-            "THROW NOW, gently up and forward ($left s)"
+            val reply = lastResponse.takeIf { it.isNotEmpty() && it != "ok" }?.let { "\n$it" } ?: ""
+            "THROW NOW, gently up and forward ($left s)$reply"
         }
         flightLog.recording -> "● Recording your flight (More > Stop)"
         flightLog.replaying -> "Replaying flight (Hover aborts)"
@@ -578,7 +586,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         throwActive = true
         throwStartedAt = SystemClock.elapsedRealtime()
         c.rcPaused = true
-        c.send("throwfly")
+        c.throwAndGo()
         handler.post(throwTick)
     }
 

@@ -7,8 +7,8 @@ An open-source Android controller for the DJI/Ryze Tello, written from the publi
 - **Auto-connect.** On launch it looks for the Tello Wi-Fi. If the phone isn't already on it, Android's own prompt offers the nearby `TELLO-XXXXXX` network (Android 10+). If none is visible, the app says so. **Reconnect** retries.
 - Live video, two virtual joysticks (left: throttle and yaw, right: pitch and roll), telemetry readout.
 - **Flight speed.** The **Speed** button sets stick sensitivity from 10 to 100%. It is remembered between sessions.
-- **Flips in 8 directions.** Swipe in the centre of the screen. The swipe direction picks the flip: up is forward, down is back, left, right and the four diagonals. Diagonal flips (`fl`, `fr`, `bl`, `rb`) are SDK 2.0 commands. If your drone answers `error`, it only supports the four basic flips.
-- **Throw & Go** (`throwfly`): hold the drone flat, tap Start, throw within 5 seconds.
+- **Flips in 8 directions.** Swipe in the centre of the screen. The swipe direction picks the flip: up is forward, down is back, left, right and the four diagonals. The four basic flips use the text SDK. The diagonals use the Tello's binary protocol, because the text SDK on a standard Tello doesn't have them.
+- **Throw & Go.** The text SDK has no such command on a standard Tello (`throwfly` returns `unknown command`), so the app sends the binary packet the official app uses. Hold the drone flat, tap Start, throw within 5 seconds.
 - **Land in hand.** The drone descends slowly and lands when its downward sensor sees your palm close below. Move a stick or tap again to cancel. The SDK has no palm-landing command, so this is emulated.
 - **Photo.** Saves the current video frame (960x720) to `Pictures/TelloPilot`. The SDK has no photo command, so photos are video-frame quality, not the 5 MP camera.
 - **STOP** (emergency motor cut) asks for confirmation first.
