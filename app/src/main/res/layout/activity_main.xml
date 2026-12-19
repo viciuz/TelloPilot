@@ -29,7 +29,7 @@
         android:layout_gravity="top|start"
         android:layout_margin="12dp"
         android:background="#99000000"
-        android:maxWidth="280dp"
+        android:maxWidth="240dp"
         android:padding="8dp"
         android:text="Searching for Tello..."
         android:textColor="#FFFFFF"
