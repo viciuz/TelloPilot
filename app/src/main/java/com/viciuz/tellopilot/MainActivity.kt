@@ -230,9 +230,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun connectedGamepads(): List<String> =
-        InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
-            .filter { isGamepad(it) && !it.isVirtual }
-            .map { it.name }
+        InputDevice.getDeviceIds().toList()
+            .mapNotNull { id -> InputDevice.getDevice(id) }
+            .filter { device -> isGamepad(device) && !device.isVirtual }
+            .map { device -> device.name }
 
     private fun showGamepadDialog() {
         val pads = connectedGamepads()
