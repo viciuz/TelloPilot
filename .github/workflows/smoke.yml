@@ -41,3 +41,5 @@ jobs:
           path: |
             logcat.txt
             screen.png
+            screen_more.png
+            screen_gamepad.png

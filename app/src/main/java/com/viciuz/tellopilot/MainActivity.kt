@@ -7,6 +7,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.hardware.input.InputManager
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -21,6 +23,7 @@ import android.os.ParcelFileDescriptor
 import android.os.PatternMatcher
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -98,6 +101,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var lowWarned = false
     private var autoLanded = false
 
+    private var throwActive = false
+    private var throwStartedAt = 0L
+
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) {
+            val device = InputDevice.getDevice(deviceId) ?: return
+            if (isGamepad(device)) runOnUiThread {
+                toast("Gamepad connected: ${device.name}")
+                renderStatus()
+            }
+        }
+
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            runOnUiThread {
+                padLeftX = 0f
+                padLeftY = 0f
+                padRightX = 0f
+                padRightY = 0f
+                pushSticks()
+                renderStatus()
+            }
+        }
+
+        override fun onInputDeviceChanged(deviceId: Int) = Unit
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -169,11 +198,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onStart() {
         super.onStart()
+        getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, handler)
         startConnect()
     }
 
     override fun onStop() {
         super.onStop()
+        getSystemService(InputManager::class.java).unregisterInputDeviceListener(deviceListener)
         stopConnection()
         setStatus("Not connected")
     }
@@ -191,6 +222,37 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     // ---- Gamepad ----------------------------------------------------------------------
 
     private fun deadzone(v: Float) = if (abs(v) < 0.12f) 0f else v
+
+    private fun isGamepad(device: InputDevice): Boolean {
+        val s = device.sources
+        return (s and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+            (s and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+    }
+
+    private fun connectedGamepads(): List<String> =
+        InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
+            .filter { isGamepad(it) && !it.isVirtual }
+            .map { it.name }
+
+    private fun showGamepadDialog() {
+        val pads = connectedGamepads()
+        val state = if (pads.isEmpty()) "No controller detected." else "Connected: " + pads.joinToString(", ")
+        AlertDialog.Builder(this)
+            .setTitle("Gamepad / Bluetooth controller")
+            .setMessage(
+                state + "\n\n" +
+                    "1. Put your controller in pairing mode.\n" +
+                    "2. Tap Open Bluetooth settings and pair it.\n" +
+                    "3. Come back here. The app reconnects to the Tello by itself.\n\n" +
+                    "Left stick: throttle and yaw\nRight stick: pitch and roll\n" +
+                    "A: take off   B: land   X: photo   Y: hover   R1: record video"
+            )
+            .setPositiveButton("Open Bluetooth settings") { _, _ ->
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         val isStick = (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
@@ -368,6 +430,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun onLinkUp() {
         linkUp = true
+        if (throwActive && lastResponse.startsWith("error")) {
+            toast("The drone refused Throw & Go: $lastResponse")
+            endThrowMode()
+        }
         renderStatus()
     }
 
@@ -389,13 +455,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun statusLine(): String = when {
+        throwActive -> {
+            val left = (15_000 - (SystemClock.elapsedRealtime() - throwStartedAt)) / 1000
+            "THROW NOW, gently up and forward ($left s)"
+        }
         flightLog.recording -> "● Recording your flight (More > Stop)"
         flightLog.replaying -> "Replaying flight (Hover aborts)"
         sequenceStatus.isNotEmpty() -> "$sequenceStatus (Hover aborts)"
         palmLanding -> "Landing in hand: keep your palm flat under the drone"
         timelapseMs > 0 -> "Timelapse: $timelapseCount photos"
         lastResponse.isNotEmpty() && lastResponse != "ok" -> lastResponse
-        else -> "Ready"
+        else -> connectedGamepads().firstOrNull()?.let { "Ready. Gamepad: $it" } ?: "Ready"
     }
 
     private fun onTelemetry(s: TelloState) {
@@ -446,6 +516,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     // recordings are not flight actions and keep running.
     private fun cancelAutomation() {
         if (palmLanding) finishPalmLanding()
+        if (throwActive) endThrowMode()
         runner.cancel()
         flightLog.cancelReplay()
     }
@@ -491,10 +562,45 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         AlertDialog.Builder(this)
             .setTitle("Throw & Go")
-            .setMessage("Hold the Tello flat in your hand. After you tap Start, throw it gently within 5 seconds.")
-            .setPositiveButton("Start") { _, _ -> sendCmd("throwfly") }
+            .setMessage("Hold the Tello flat and level in your open hand, then tap Start and throw it gently up and forward within 5 seconds.")
+            .setPositiveButton("Start") { _, _ -> startThrowMode() }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    // The drone ignores a throw launch while it keeps receiving stick packets, so stick
+    // streaming is paused until it has taken off (or 15 seconds pass).
+    private fun startThrowMode() {
+        val c = client ?: return
+        cancelAutomation()
+        lastResponse = ""
+        throwActive = true
+        throwStartedAt = SystemClock.elapsedRealtime()
+        c.rcPaused = true
+        c.send("throwfly")
+        handler.post(throwTick)
+    }
+
+    private val throwTick = object : Runnable {
+        override fun run() {
+            if (!throwActive) return
+            val elapsed = SystemClock.elapsedRealtime() - throwStartedAt
+            val airborne = (lastState?.height ?: 0) > 30 && elapsed > 1500
+            if (elapsed > 15_000 || airborne) {
+                endThrowMode()
+                return
+            }
+            renderStatus()
+            handler.postDelayed(this, 250)
+        }
+    }
+
+    private fun endThrowMode() {
+        throwActive = false
+        handler.removeCallbacks(throwTick)
+        client?.rcPaused = false
+        client?.setSticks(0, 0, 0, 0)
+        renderStatus()
     }
 
     // The SDK has no palm-landing command, so descend slowly and issue "land" once the
@@ -589,6 +695,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             actions += action
         }
 
+        add("Gamepad / Bluetooth controller...") { showGamepadDialog() }
         add("360° turn") { runPreset("360° turn", Presets.turn360(), "The drone will spin once in place.") }
         add("Square flight (1 m sides)") {
             runPreset("Square", Presets.square(), "Keep at least 2 x 2 m clear in front of and to one side of the drone.")

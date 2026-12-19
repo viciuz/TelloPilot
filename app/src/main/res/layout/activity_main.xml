@@ -71,7 +71,7 @@
             <Button
                 android:id="@+id/btnStop"
                 style="@style/SmallBtn"
-                android:backgroundTint="#C62828"
+                android:background="@drawable/btn_square_stop"
                 android:text="@string/emergency"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
