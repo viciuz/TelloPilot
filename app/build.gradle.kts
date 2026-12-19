@@ -11,8 +11,9 @@ android {
         applicationId = "com.viciuz.tellopilot"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // Minutes since the epoch, so every build has a higher versionCode than the last.
+        versionCode = (System.currentTimeMillis() / 60_000L).toInt()
+        versionName = System.getenv("GITHUB_REF_NAME")?.takeIf { it.startsWith("v") }?.removePrefix("v") ?: "dev"
     }
 
     signingConfigs {

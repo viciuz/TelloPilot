@@ -20,7 +20,13 @@ else:
 PY
 }
 
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+echo "=== upgrade test: previous release -> this build ==="
+curl -sL -o old.apk https://github.com/viciuz/TelloPilot/releases/download/v1.4.2/app-debug.apk
+adb install old.apk
+adb shell dumpsys package com.viciuz.tellopilot | grep -E "versionCode|versionName" | head -2
+adb install -r app/build/outputs/apk/debug/app-debug.apk && echo "UPGRADE OK" || echo "UPGRADE FAILED"
+adb shell dumpsys package com.viciuz.tellopilot | grep -E "versionCode|versionName" | head -2
+echo "=== end upgrade test ==="
 adb logcat -c
 adb shell am start -W -n com.viciuz.tellopilot/.MainActivity
 sleep 12
