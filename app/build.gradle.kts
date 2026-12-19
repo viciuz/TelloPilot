@@ -15,9 +15,24 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        // Fixed key so every build can be installed over the previous one. The keystore is
+        // in the (public) repo, so this suits a personal app, not a store release.
+        create("shared") {
+            storeFile = file("tellopilot.jks")
+            storePassword = "tellopilot"
+            keyAlias = "tellopilot"
+            keyPassword = "tellopilot"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("shared")
         }
     }
 

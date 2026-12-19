@@ -31,7 +31,10 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Build release APK (unsigned)
+      - name: Show signing certificate
+        run: $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk | head -3
+
+      - name: Build release APK
         run: gradle --no-daemon assembleRelease
 
       - uses: actions/upload-artifact@v4
@@ -41,7 +44,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TelloPilot-release-unsigned-apk
+          name: TelloPilot-release-apk
           path: app/build/outputs/apk/release/*.apk
 
       - name: Publish GitHub release (tags only)

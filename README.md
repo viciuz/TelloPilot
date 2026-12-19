@@ -39,6 +39,8 @@ If the video stays black, turn off Settings > Connections > Wi-Fi > Intelligent 
 
 ## Build
 
+Every build is signed with the same key (`app/tellopilot.jks`), so a new APK installs over the old one. Builds before v1.4.1 used a random key per build: uninstall such a version once before installing v1.4.1 or newer.
+
 CI builds the APK on every push (Actions > latest run > Artifacts). To build locally you need JDK 17, the Android SDK and Gradle 8.10:
 
 ```
